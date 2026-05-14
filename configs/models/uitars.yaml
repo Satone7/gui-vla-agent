@@ -1,0 +1,51 @@
+# UI-TARS 模型配置
+name: "UI-TARS-1.5-7B"
+hf_path: "ByteDance-Seed/UI-TARS-1.5-7B"
+base_vlm: "Qwen2.5-VL-7B"
+
+model:
+  size: "7B"
+  precision: "bf16"
+  min_vram: 18  # GB
+
+coordinates:
+  range: [0, 1000]
+  format: "absolute"  # 绝对坐标
+
+capabilities:
+  thought_action: true
+  grounding: true
+  navigation: true
+  platforms: ["WIN", "Mac", "Mobile"]
+
+actions:
+  supported:
+    - click
+    - double_click
+    - right_click
+    - drag
+    - scroll
+    - type
+    - hotkey
+    - press
+    - wait
+    - finished
+    - call_user
+
+benchmarks:
+  osworld: 42.5  # 100 steps
+  webvoyager: 84.8
+  androidworld: 64.2
+  screenspot_v2: 94.2
+  screenspot_pro: 61.6
+
+# ROCm 配置
+rocm:
+  attention_implementation: "sdpa"
+  torch_dtype: "torch.bfloat16"
+
+# 模型加载参数
+loading:
+  trust_remote_code: true
+  device_map: "auto"
+  max_memory: null

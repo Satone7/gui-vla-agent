@@ -1,0 +1,52 @@
+# ShowUI 模型配置
+name: "ShowUI-2B"
+hf_path: "showlab/ShowUI-2B"
+base_vlm: "Qwen2-VL-2B"
+
+model:
+  size: "2B"
+  precision: "bf16"
+  min_vram: 6  # GB（轻量级）
+
+coordinates:
+  range: [0, 1000]
+  format: "absolute"
+
+capabilities:
+  thought_action: true
+  grounding: true
+  navigation: true
+  ui_guided_token_selection: true  # 特色功能
+
+actions:
+  supported:
+    - click
+    - double_click
+    - drag
+    - scroll
+    - type
+    - hotkey
+    - press
+    - wait
+    - finished
+
+benchmarks:
+  screenspot_v2: 91.6
+  cvpr_2025: true
+
+# 特色：UI-Guided Token Selection
+features:
+  ui_guided_selection:
+    enabled: true
+    # 将 1296 个 patch 降至 ~167 个 token
+    description: "通过 UI 图结构减少计算量"
+
+# ROCm 配置（轻量级模型特别适合）
+rocm:
+  attention_implementation: "sdpa"
+  torch_dtype: "torch.bfloat16"
+
+# 推理优化
+inference:
+  vllm_supported: true
+  api_calling_supported: true

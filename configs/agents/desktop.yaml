@@ -1,0 +1,54 @@
+# 桌面端 Agent 配置
+platform: "WIN"
+
+agent:
+  type: "desktop"
+  max_steps: 50
+  step_delay: 1.0
+
+prompt:
+  type: "computer_use"
+  include_thought: true
+
+actions:
+  allowed:
+    - click
+    - double_click
+    - right_click
+    - drag
+    - hover
+    - scroll
+    - hotkey
+    - type
+    - press
+    - wait
+    - finished
+    - call_user
+
+  sensitive:
+    - hotkey
+    - type
+
+# 特殊按键配置
+special_keys:
+  common_hotkeys:
+    copy: ["ctrl", "c"]
+    paste: ["ctrl", "v"]
+    cut: ["ctrl", "x"]
+    undo: ["ctrl", "z"]
+    save: ["ctrl", "s"]
+    select_all: ["ctrl", "a"]
+    find: ["ctrl", "f"]
+
+# 执行安全配置
+safety:
+  confirm_sensitive: false  # 是否需要确认敏感操作
+  max_continuous_actions: 10  # 连续动作上限
+  timeout_per_action: 5  # 单动作超时（秒）
+
+# 屏幕捕获配置
+screen:
+  resolution: "auto"  # 自动检测
+  capture_interval: 1.0
+  save_screenshots: true
+  screenshot_dir: "data/desktop/session"

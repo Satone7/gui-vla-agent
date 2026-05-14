@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>WinBoat 代理服务启动问题 - TODO</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 900px; margin: 20px auto; padding: 20px; background: #f5f5f5; }
+        .container { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1 { color: #d32f2f; border-bottom: 2px solid #d32f2f; padding-bottom: 10px; }
+        h2 { color: #1976d2; margin-top: 25px; }
+        h3 { color: #388e3c; margin-top: 20px; }
+        .section { margin: 20px 0; padding: 15px; background: #fafafa; border-radius: 4px; }
+        .todo-item { padding: 10px 15px; margin: 8px 0; border-left: 4px solid #ff9800; background: #fff3e0; }
+        .done-item { padding: 10px 15px; margin: 8px 0; border-left: 4px solid #4caf50; background: #e8f5e9; }
+        .blocked-item { padding: 10px 15px; margin: 8px 0; border-left: 4px solid #f44336; background: #ffebee; }
+        code { background: #e0e0e0; padding: 2px 6px; border-radius: 3px; font-family: 'Consolas', monospace; }
+        pre { background: #263238; color: #eceff1; padding: 15px; border-radius: 4px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background: #1976d2; color: white; }
+        .timestamp { color: #757575; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>WinBoat 代理服务启动问题 - TODO</h1>
+    <p class="timestamp">创建时间: 2026-05-11 09:30</p>
+
+    <h2>问题描述</h2>
+    <div class="section">
+        <p>WinBoat 容器内的 Windows VM 运行正常，代理端口 <code>7897</code> 已映射到主机，但 Windows 内的 <strong>SakuraCat</strong> 代理软件未启动，导致代理不可用。</p>
+        <pre>代理地址: 172.18.0.2:7897 (SOCKS5/HTTP)
+状态: 端口可达但连接超时</pre>
+    </div>
+
+    <h2>已完成的探索</h2>
+    <div class="section">
+        <div class="done-item">✅ 确认 Windows VM 运行正常 (QEMU 进程活跃)</div>
+        <div class="done-item">✅ 确认端口映射正确: <code>127.0.0.1:7897:7897</code></div>
+        <div class="done-item">✅ 发现 SakuraCat 已安装在 <code>C:\Program Files\SakuraCat\SakuraCat.exe</code></div>
+        <div class="done-item">✅ 发现 WinBoat Guest Server API 运行在端口 7148，提供 /apps、/metrics 等端点</div>
+        <div class="done-item">✅ 编译了带 /launch API 的新 guest server (<code>~/.winboat/oem/winboat_guest_server_new.exe</code>)</div>
+    </div>
+
+    <h2>尝试过的方案（失败）</h2>
+    <div class="section">
+        <table>
+            <tr><th>方案</th><th>结果</th><th>原因</th></tr>
+            <tr>
+                <td>QEMU Monitor (端口 7100)</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>只能发送按键，无法直接执行程序；nc 连接会卡住不退出</td>
+            </tr>
+            <tr>
+                <td>QMP (端口 7149)</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>未配置 QEMU Guest Agent (virtio-serial)，无法使用 guest-exec</td>
+            </tr>
+            <tr>
+                <td>SMB 共享</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>只暴露了 <code>/shared</code> 目录，无法访问 Windows 系统目录</td>
+            </tr>
+            <tr>
+                <td>WinRM</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>端口 5985/5986 未开放，Windows 未启用 WinRM</td>
+            </tr>
+            <tr>
+                <td>impacket smbexec</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>SMB 从容器外连接超时（虽然容器内可达）</td>
+            </tr>
+            <tr>
+                <td>xfreerdp /shell</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>需要 X Display，无 GUI 环境无法运行</td>
+            </tr>
+            <tr>
+                <td>Guest Server /update API</td>
+                <td class="blocked-item">❌ 失败</td>
+                <td>需要密码认证，auth.hash 使用 argon2 加密</td>
+            </tr>
+        </table>
+    </div>
+
+    <h2>未解决的问题</h2>
+    <div class="section">
+        <div class="todo-item">⏳ 如何在不打开 GUI 的情况下远程启动 Windows 内的程序</div>
+        <div class="todo-item">⏳ Guest Server 没有提供执行程序的 API 端点</div>
+        <div class="todo-item">⏳ Windows 的计划任务无法从外部触发</div>
+    </div>
+
+    <h2>可行的解决方案</h2>
+    <div class="section">
+        <h3>方案 A: 手动启动（临时）</h3>
+        <div class="todo-item">
+            通过浏览器访问 <code>http://127.0.0.1:47270</code> (noVNC)，手动启动 SakuraCat
+            <br><small>优点: 立即可用 | 缺点: 需要手动操作</small>
+        </div>
+
+        <h3>方案 B: 设置开机自启动（推荐）</h3>
+        <div class="todo-item">
+            通过 noVNC 在 Windows 中将 SakuraCat 加入启动项:
+            <br><code>shell:startup</code> → 添加 SakuraCat 快捷方式
+            <br><small>优点: 每次重启 VM 自动启动 | 缺点: 需要一次手动操作</small>
+        </div>
+
+        <h3>方案 C: 更新 Guest Server</h3>
+        <div class="todo-item">
+            已编译带 <code>/launch</code> API 的新版本，下次 VM 重启后可通过 API 启动程序:
+            <br>文件位置: <code>~/.winboat/oem/winboat_guest_server_new.exe</code>
+            <br>使用方式: <code>curl -X POST -d "path=C:\Program Files\SakuraCat\SakuraCat.exe" http://127.0.0.1:47280/launch</code>
+            <br><small>需要: 手动触发更新或等待下次 VM 重装</small>
+        </div>
+
+        <h3>方案 D: 启用 WinRM（需要手动配置）</h3>
+        <div class="todo-item">
+            在 Windows 中执行: <code>winrm quickconfig</code>
+            <br>然后可使用 impacket 或其他工具远程执行命令
+            <br><small>需要: 通过 noVNC 手动配置一次</small>
+        </div>
+    </div>
+
+    <h2>相关文件和配置</h2>
+    <div class="section">
+        <pre>
+WinBoat 配置目录: ~/.winboat/
+├── docker-compose.yml      # 容器配置
+├── winboat.config.json     # WinBoat 配置
+├── oem/                    # OEM 自定义文件
+│   ├── main.go             # Guest Server 源码（已修改添加 /launch）
+│   ├── winboat_guest_server_new.exe  # 新编译版本
+│   ├── install.bat         # 安装脚本（已添加 SakuraCat 启动任务）
+│   └── scripts/
+│       └── launch-sakura.ps1  # 启动脚本
+
+端口映射:
+- 47270: noVNC (Web VNC)
+- 47280: Guest Server API
+- 47290: QMP
+- 47300: RDP
+- 7897: 代理端口
+
+Windows 登录信息:
+- 用户: pren
+- 密码: huangzhe
+        </pre>
+    </div>
+
+    <h2>后续 TODO</h2>
+    <div class="section">
+        <div class="todo-item">🔴 通过 noVNC 设置 SakuraCat 开机自启动（优先级最高）</div>
+        <div class="todo-item">🟡 测试新 Guest Server 的 /launch API 是否工作</div>
+        <div class="todo-item">🟡 考虑启用 WinRM 以支持远程命令执行</div>
+        <div class="todo-item">🟢 将此问题解决方案记录为 skill，方便后续使用</div>
+    </div>
+</div>
+</body>
+</html>

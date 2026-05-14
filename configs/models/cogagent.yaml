@@ -1,0 +1,53 @@
+# CogAgent 模型配置
+name: "CogAgent-9B-20241220"
+hf_path: "THUDM/cogagent-9b-20241220"
+base_vlm: "GLM-4V-9B"
+
+model:
+  size: "9B"
+  precision: "bf16"
+  min_vram: 29  # GB (BF16)
+  int4_vram: 8  # GB (INT4)
+
+coordinates:
+  range: [0, 1000]
+  format: "bbox"  # 边界框格式 [[left, top, right, bottom]]
+
+capabilities:
+  thought_action: true
+  grounding: true
+  navigation: true
+  bilingual: true  # 中英双语
+  platforms: ["WIN", "Mac", "Mobile"]
+
+actions:
+  supported:
+    - CLICK
+    - TYPE
+    - SCROLL_DOWN
+    - SCROLL_UP
+    - finished
+
+benchmarks:
+  osworld: 38.1
+  screenspot: 78.0
+  cvpr_2024_highlight: true
+
+# 输出格式选项
+output_formats:
+  - "Action-Operation-Sensitive"  # 动作+操作+敏感度
+  - "Status-Plan-Action-Operation"
+  - "Status-Action-Operation-Sensitive"
+  - "Status-Action-Operation"
+  - "Action-Operation"
+
+# Prompt 构建
+prompt:
+  platform_field: true
+  history_field: true
+  format_field: true
+
+# 微调配置
+finetuning:
+  sft_vram_per_gpu: 60  # GB (8 GPUs, freeze vision encoder)
+  lora_vram: 70  # GB (单 GPU)

@@ -1,0 +1,56 @@
+# 移动端 Agent 配置
+platform: "Mobile"
+
+agent:
+  type: "mobile"
+  max_steps: 30
+  step_delay: 0.5
+
+prompt:
+  type: "mobile_use"
+  include_thought: true
+
+actions:
+  allowed:
+    - click
+    - double_click
+    - long_press
+    - drag
+    - scroll
+    - type
+    - press_home
+    - press_back
+    - open_app
+    - wait
+    - finished
+    - call_user
+
+# 移动端特殊动作
+mobile_specific:
+  long_press_duration: 0.8  # 长按时间（秒）
+  swipe_duration: 0.3  # 滑动时间（秒）
+
+# 常用应用配置
+apps:
+  common:
+    - name: "微信"
+      package: "com.tencent.mm"
+    - name: "抖音"
+      package: "com.ss.android.ugc.aweme"
+    - name: "淘宝"
+      package: "com.taobao.taobao"
+    - name: "支付宝"
+      package: "com.eg.android.AlipayGphone"
+
+# ADB 配置（Android）
+adb:
+  enabled: false  # 是否使用 ADB
+  device_id: null  # 设备 ID
+  screenshot_command: "adb shell screencap -p /sdcard/screenshot.png && adb pull /sdcard/screenshot.png"
+  input_command: "adb shell input"
+
+# 执行安全配置
+safety:
+  confirm_sensitive: false
+  max_continuous_actions: 20
+  timeout_per_action: 3

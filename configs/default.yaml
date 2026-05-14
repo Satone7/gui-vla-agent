@@ -1,0 +1,34 @@
+# 默认配置
+model:
+  name: "ui-tars-1.5-7b"
+  precision: "bf16"
+  local_path: null  # 自动查找 ~/Models/
+
+agent:
+  max_steps: 50
+  step_delay: 1.0
+  platform: "WIN"
+  prompt_type: "computer_use"
+  include_thought: true
+
+executor:
+  safety_mode: true
+  action_delay: 0.1
+  screen_width: 1920
+  screen_height: 1080
+
+observer:
+  screenshot_dir: "data/demo"
+  capture_interval: 1.0
+  detect_changes: true
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# ROCm 特定配置（AMD GPU）
+rocm:
+  disable_flash_attention: true
+  use_sdpa: true
+  memory_optimization: true
+  garbage_collection_threshold: 0.6

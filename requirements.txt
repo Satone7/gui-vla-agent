@@ -1,0 +1,41 @@
+# 核心依赖
+torch>=2.0.0
+transformers>=4.40.0
+accelerate>=0.30.0
+pillow>=10.0.0
+
+# 模型相关
+qwen-vl-utils>=0.0.1  # Qwen 系列模型工具
+peft>=0.10.0          # LoRA 微调
+bitsandbytes>=0.43.0  # 量化支持（可选，NVIDIA）
+auto-gptq>=0.7.0      # GPTQ 量化（可选）
+
+# GUI 操作
+pyautogui>=0.9.54     # 桌面自动化
+pyobjc>=10.0          # macOS 支持（可选）
+
+# 界面分析
+opencv-python>=4.8.0  # 图像处理
+numpy>=1.24.0         # 数值计算
+
+# 工具库
+pyyaml>=6.0           # 配置文件
+tqdm>=4.66.0          # 进度条
+loguru>=0.7.0         # 日志
+rich>=13.0            # 终端美化
+
+# 训练相关（可选）
+deepspeed>=0.14.0     # 分布式训练
+liger-kernel>=0.2.0   # 训练优化
+wandb>=0.16.0         # 实验跟踪
+
+# ROCm 相关（AMD GPU）
+# 注意：ROCm 版本的 PyTorch 需从官方源安装
+# pip install torch --index-url https://download.pytorch.org/whl/rocm7.1
+
+# 开发依赖（可选）
+pytest>=8.0
+pytest-cov>=4.0
+black>=24.0
+isort>=5.13
+mypy>=1.8

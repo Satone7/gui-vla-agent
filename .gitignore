@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Models (large files)
+~/Models/
+
+# Virtual environment
+venv/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Data / runtime
+data/demo/*
+data/benchmarks/*
+!data/demo/.gitkeep
+!data/benchmarks/.gitkeep
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local
+
+# Fonts
+*.ttf
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Mock torchvision (temporary)
+src/_mock_torchvision/

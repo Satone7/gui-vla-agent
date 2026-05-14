@@ -1,0 +1,42 @@
+# 网页导航 Agent 配置
+platform: "Web"
+
+agent:
+  type: "web"
+  max_steps: 100
+  step_delay: 2.0  # 网页加载需要更多时间
+
+prompt:
+  type: "navigation"
+  include_thought: true
+
+actions:
+  allowed:
+    - click
+    - type
+    - scroll
+    - goto
+    - back
+    - wait
+    - finished
+
+# 网页特定配置
+web_specific:
+  wait_for_load: true  # 等待页面加载
+  load_timeout: 10  # 页面加载超时（秒）
+
+  # 常见网页操作
+  common_actions:
+    search_input: "在搜索框中输入查询内容"
+    click_result: "点击搜索结果"
+    scroll_page: "滚动网页查看更多内容"
+
+# 浏览器配置
+browser:
+  default: "chrome"
+  headless: false
+
+# 元素检测配置
+element_detection:
+  use_omniparser: false  # 是否使用 OmniParser 检测
+  detect_interactable: true  # 检测可交互元素

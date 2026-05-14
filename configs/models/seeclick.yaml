@@ -1,0 +1,42 @@
+# SeeClick 模型配置
+name: "SeeClick"
+hf_path: "cckevinn/SeeClick"
+base_vlm: "Qwen-VL-Chat"
+
+model:
+  size: "9.6B"
+  precision: "bf16"
+  min_vram: 20  # GB
+
+coordinates:
+  range: [0, 1]
+  format: "normalized"  # 归一化坐标
+
+capabilities:
+  thought_action: false  # 仅输出坐标
+  grounding: true
+  navigation: false
+
+actions:
+  supported:
+    - click  # 仅支持定位输出
+
+benchmarks:
+  screenspot: 53.4
+  acl_2024: true
+
+# ScreenSpot 基准
+screenspot:
+  description: "SeeClick 创建的 GUI Grounding 基准"
+  platforms: ["iOS", "Android", "macOS", "Windows", "Web"]
+  element_types: ["Text", "Icon/Widget"]
+  samples: 1200+
+
+# Prompt 格式
+prompt:
+  format: "In this UI screenshot, what is the position of the element corresponding to the command \"{instruction}\" (with point)?"
+
+# 训练数据
+training_data:
+  web_corpus: true
+  first_open_source: true
