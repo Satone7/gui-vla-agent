@@ -19,6 +19,7 @@ class PromptType(Enum):
     MOBILE_USE = "mobile_use"        # 移动端（Android/iOS）
     GROUNDING = "grounding"          # 仅定位，无思考过程
     NAVIGATION = "navigation"        # 网页导航
+    SHOWUI_DESKTOP = "showui_desktop"  # ShowUI-2B 桌面端
 
 
 class PromptTemplate:
@@ -71,6 +72,32 @@ class PromptTemplate:
 坐标使用 [0,1000] 归一化范围。
 """
 
+    # ShowUI 桌面端动作空间
+    SHOWUI_ACTION_SPACE_DESKTOP = """
+1. `CLICK`: Click on an element, value is not applicable and the position [x,y] is required.
+2. `DOUBLE_CLICK`: Double click on an element, value is not applicable and the position [x,y] is required.
+3. `RIGHT_CLICK`: Right click on an element, value is not applicable and the position [x,y] is required.
+4. `INPUT`: Type a string into an element, value is a string to type and the position [x,y] is required.
+5. `HOTKEY`: Press a key combination, value is the keys joined by '+' (e.g. 'ctrl+c'), and the position is not applicable.
+6. `PRESS`: Press a single key, value is the key name, and the position is not applicable.
+7. `SCROLL`: Scroll the screen at a position, value is the direction (up/down) and the position [x,y] is required.
+8. `WAIT`: Wait for some seconds, value is the seconds, and the position is not applicable.
+9. `DRAG`: Drag from one position to another, value is not applicable and position [[x1,y1], [x2,y2]] is required.
+10. `ANSWER`: Task complete, value is the answer and the position is not applicable.
+"""
+
+    SHOWUI_SYSTEM_PROMPT = """You are an assistant trained to navigate the Windows desktop screen.
+Given a task instruction, a screen observation, and an action history sequence,
+output the next action and wait for the next observation.
+
+Format the action as a dictionary with the following keys:
+{'action': 'ACTION_TYPE', 'value': 'element', 'position': [x,y]}
+
+If value or position is not applicable, set it as `None`.
+Position represents the relative coordinates on the screenshot, scaled to a range of 0-1.
+Output ONLY the action dictionary, no other text.
+"""
+
     # 系统提示词 - 仅定位
     SYSTEM_PROMPT_GROUNDING = """你是一个屏幕元素定位助手。
 
@@ -110,6 +137,7 @@ class PromptTemplate:
             PromptType.MOBILE_USE: cls.SYSTEM_PROMPT_MOBILE,
             PromptType.GROUNDING: cls.SYSTEM_PROMPT_GROUNDING,
             PromptType.NAVIGATION: cls.SYSTEM_PROMPT_WEB,
+            PromptType.SHOWUI_DESKTOP: cls.SHOWUI_SYSTEM_PROMPT,
         }
         return prompts.get(prompt_type, cls.SYSTEM_PROMPT_DESKTOP)
 
@@ -163,6 +191,30 @@ class PromptTemplate:
 {format_str}
 """
         return full_prompt
+
+    @classmethod
+    def build_showui_prompt(
+        cls,
+        task: str,
+        history: List[Tuple[str, str]] = None,
+        platform: str = "WIN",
+    ) -> str:
+        """Build ShowUI-specific prompt with action space and dict format."""
+        action_space = cls.SHOWUI_ACTION_SPACE_DESKTOP
+        system = cls.SHOWUI_SYSTEM_PROMPT
+
+        history_str = ""
+        if history:
+            for i, (thought, action_str) in enumerate(history):
+                history_str += f"\nStep {i}: {action_str}"
+
+        return f"""{system}
+Here is the action space:
+{action_space}
+
+Task: {task}
+{history_str}
+"""
 
     @classmethod
     def build_single_step_prompt(

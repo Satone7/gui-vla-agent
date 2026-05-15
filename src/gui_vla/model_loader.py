@@ -36,10 +36,11 @@ class ModelConfig:
             "hf_path": "showlab/ShowUI-2B",
             "base_vlm": "Qwen2-VL-2B",
             "size": "2B",
-            "coordinates_range": [0, 1000],
-            "supports_thought": True,
+            "coordinates_range": [0, 1],  # ShowUI 使用 [0,1] 归一化
+            "supports_thought": False,  # 直接输出结构化动作，无思考
             "precision": "bf16",
             "min_vram": "6GB",
+            "output_format": "dict",  # {'action': ..., 'position': [x,y]}
         },
         "seeclick": {
             "name": "SeeClick",

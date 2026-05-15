@@ -17,47 +17,41 @@ logger = logging.getLogger(__name__)
 
 
 class InferenceEngine:
-    """
-    推理引擎
-
-    封装模型推理逻辑，处理：
-    - 图像预处理
-    - Prompt 构建
-    - 动作解析
-    """
+    """Inference engine supporting UI-TARS, ShowUI-2B, and CogAgent models."""
 
     def __init__(
         self,
         model_name: str = "ui-tars-1.5-7b",
         precision: str = "bf16",
         local_path: Optional[str] = None,
-        prompt_type: PromptType = PromptType.COMPUTER_USE
+        prompt_type: Optional[PromptType] = None,
     ):
-        """
-        初始化推理引擎
-
-        Args:
-            model_name: 模型名称
-            precision: 推理精度
-            local_path: 本地模型路径
-            prompt_type: 提示词类型
-        """
         self.model_name = model_name
-        self.prompt_type = prompt_type
 
-        # 加载模型
+        # Load model first to detect type
         self.loader = ModelLoader()
         self.model = self.loader.load_model(model_name, precision, local_path=local_path)
         self.tokenizer = self.loader.tokenizer
 
-        # 获取模型配置
+        # Get model config
         self.model_config = self.loader.get_model_info(model_name)
 
-        # 动作空间
+        # Auto-detect prompt type based on model
+        if prompt_type is not None:
+            self.prompt_type = prompt_type
+        elif "showui" in model_name.lower():
+            self.prompt_type = PromptType.SHOWUI_DESKTOP
+        else:
+            self.prompt_type = PromptType.COMPUTER_USE
+
+        self.is_showui = "showui" in model_name.lower()
+
+        # Action space
         self.action_space = ActionSpace()
 
-        # 对话历史
+        # Conversation history
         self.history = ConversationHistory(task="")
+        self._showui_history: List[str] = []
 
     def preprocess_image(self, image_path: str) -> Any:
         """
@@ -87,22 +81,16 @@ class InferenceEngine:
         platform: str = "WIN",
         include_thought: bool = True
     ) -> Tuple[str, Action]:
-        """
-        执行单步推理
+        """Execute single-step inference.
 
-        Args:
-            task: 任务描述
-            image_path: 截图路径
-            platform: 平台标识
-            include_thought: 是否包含思考过程
-
-        Returns:
-            (thought, action) 元组
+        Returns (thought, action) tuple.
         """
-        # 预处理图像
         image = self.preprocess_image(image_path)
 
-        # 构建提示词
+        if self.is_showui:
+            return self._run_showui_inference(task, image, platform)
+
+        # Standard UI-TARS path
         history_list = self.history.to_prompt_history()
         prompt = PromptTemplate.build_prompt_with_history(
             task=task,
@@ -112,20 +100,83 @@ class InferenceEngine:
             include_thought=include_thought
         )
 
-        # 执行推理
         response = self._generate_response(prompt, image)
-
-        # 解析响应
         thought, action_str = PromptTemplate.parse_response(response)
-
-        # 解析动作
         action = self.action_space.parse_from_string(action_str)
         action.thought = thought
 
-        # 记录历史
         self.history.add_step(thought, action_str, image_path)
-
         return thought, action
+
+    def _run_showui_inference(
+        self,
+        task: str,
+        image: Any,
+        platform: str = "WIN",
+    ) -> Tuple[str, Action]:
+        """ShowUI-2B specific inference path.
+
+        Uses structured dict prompt format: {'action': 'CLICK', 'position': [x,y]}
+        Coordinates in [0,1] range.
+        """
+        prompt = PromptTemplate.build_showui_prompt(
+            task=task,
+            history=self._showui_history if hasattr(self, '_showui_history') else [],
+            platform=platform,
+        )
+
+        messages = [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": prompt},
+                {"type": "image", "image": image},
+            ],
+        }]
+
+        text = self.tokenizer.apply_chat_template(
+            messages, tokenize=False, add_generation_prompt=True
+        )
+
+        image_inputs, video_inputs = process_vision_info(messages)
+
+        tokenizer_kwargs = {
+            "text": [text],
+            "images": image_inputs,
+            "padding": True,
+            "return_tensors": "pt",
+        }
+        if video_inputs:
+            tokenizer_kwargs["videos"] = video_inputs
+        inputs = self.tokenizer(**tokenizer_kwargs)
+        inputs = inputs.to(self.loader.device)
+
+        import torch
+        with torch.no_grad():
+            generated_ids = self.model.generate(
+                **inputs,
+                max_new_tokens=128,  # ShowUI outputs short dicts
+                do_sample=True,
+                temperature=0.7,
+                top_p=0.9,
+            )
+
+        generated_ids_trimmed = [
+            out_ids[len(in_ids):] for in_ids, out_ids in zip(inputs.input_ids, generated_ids)
+        ]
+        response = self.tokenizer.batch_decode(
+            generated_ids_trimmed,
+            skip_special_tokens=True,
+            clean_up_tokenization_spaces=False
+        )[0]
+
+        action = self.action_space.parse_from_showui_dict(response)
+        action_str = action.to_ui_tars_format()
+
+        # Record history
+        self._showui_history.append((response, action_str))
+        self.history.add_step("", action_str, None)
+
+        return "", action
 
     def _generate_response(self, prompt: str, image: Any) -> str:
         """
@@ -138,7 +189,7 @@ class InferenceEngine:
         Returns:
             模型响应字符串
         """
-        # Qwen 系列模型的生成逻辑
+        # Qwen 系列模型 (UI-TARS, non-ShowUI)
         if "Qwen" in self.model_config.get("base_vlm", ""):
             # 构建 Qwen 格式的消息
             messages = [
@@ -265,8 +316,9 @@ class InferenceEngine:
         return results
 
     def reset_history(self):
-        """重置对话历史"""
+        """Reset conversation history."""
         self.history.clear()
+        self._showui_history = []
 
 
 def process_vision_info(messages: List[Dict]) -> Tuple[List, List]:

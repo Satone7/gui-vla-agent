@@ -495,6 +495,104 @@ class ActionSpace:
         # 默认返回等待动作
         return cls.create_wait()
 
+    @classmethod
+    def parse_from_showui_dict(cls, output_str: str) -> Action:
+        """Parse ShowUI-2B dict output format.
+
+        Format: {'action': 'CLICK', 'value': None, 'position': [0.45, 0.22]}
+        Coordinates in [0, 1] range, converted to [0, 1000].
+        """
+        import ast
+        output_str = output_str.strip()
+
+        # Extract dict from response (may have markdown or extra text)
+        # Find the first '{' and last '}'
+        start = output_str.find('{')
+        end = output_str.rfind('}')
+        if start == -1 or end == -1:
+            return cls.create_wait()
+
+        try:
+            # Replace single quotes with double for JSON compat, but ast handles both
+            d = ast.literal_eval(output_str[start:end+1])
+        except (ValueError, SyntaxError):
+            return cls.create_wait()
+
+        action_type = d.get('action', '').upper()
+        value = d.get('value')
+        position = d.get('position')
+
+        # Convert [0,1] coordinates to [0,1000]
+        def to_norm(coord):
+            if coord is None:
+                return None
+            return int(float(coord) * 1000)
+
+        if action_type == 'CLICK':
+            if position and len(position) == 2:
+                return cls.create_click(to_norm(position[0]), to_norm(position[1]))
+            return cls.create_click(500, 500)
+
+        elif action_type == 'DOUBLE_CLICK':
+            if position and len(position) == 2:
+                return cls.create_double_click(to_norm(position[0]), to_norm(position[1]))
+            return cls.create_double_click(500, 500)
+
+        elif action_type == 'RIGHT_CLICK':
+            if position and len(position) == 2:
+                x, y = to_norm(position[0]), to_norm(position[1])
+                return Action(action_type=ActionType.RIGHT_CLICK, coordinates=[Coordinate(x, y)])
+            return Action(action_type=ActionType.RIGHT_CLICK, coordinates=[Coordinate(500, 500)])
+
+        elif action_type == 'INPUT':
+            return cls.create_type(str(value or ''))
+
+        elif action_type == 'HOTKEY':
+            keys = str(value).split('+') if value else []
+            return cls.create_hotkey(keys)
+
+        elif action_type == 'PRESS':
+            return Action(action_type=ActionType.PRESS,
+                         keys=[str(value)] if value else [])
+
+        elif action_type == 'SCROLL':
+            x, y = 500, 500
+            if position and len(position) == 2:
+                x, y = to_norm(position[0]), to_norm(position[1])
+            direction = str(value or 'down')
+            return cls.create_scroll(x, y, direction)
+
+        elif action_type == 'DRAG':
+            if position and len(position) == 2 and isinstance(position[0], list):
+                x1, y1 = to_norm(position[0][0]), to_norm(position[0][1])
+                x2, y2 = to_norm(position[1][0]), to_norm(position[1][1])
+                return cls.create_drag(x1, y1, x2, y2)
+            return cls.create_wait()
+
+        elif action_type == 'WAIT':
+            seconds = float(value) if value else 1.0
+            return cls.create_wait(seconds)
+
+        elif action_type == 'ANSWER':
+            return cls.create_finished()
+
+        return cls.create_wait()
+
+    @classmethod
+    def parse_action(cls, output_str: str, model_name: str = "ui-tars-1.5-7b") -> Action:
+        """Parse action from model output, auto-detecting format.
+
+        Args:
+            output_str: Raw model output string
+            model_name: Model identifier
+
+        Returns:
+            Parsed Action object
+        """
+        if 'showui' in model_name.lower() or output_str.strip().startswith('{'):
+            return cls.parse_from_showui_dict(output_str)
+        return cls.parse_from_string(output_str)
+
 
 # 导出所有类
 __all__ = ["ActionType", "Coordinate", "Action", "ActionSpace"]
